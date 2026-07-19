@@ -1,12 +1,13 @@
-package com.keshav.authService.permission.entity;
+package com.keshav.authService.rbac.entity;
 
 import com.keshav.authService.common.entity.AuditableEntity;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
+import java.util.HashSet;
+import java.util.Set;
 
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -19,6 +20,14 @@ public class Permission extends AuditableEntity {
 
     @Column(length = 255)
     private String description;
+
+    @OneToMany(
+            mappedBy = "permission",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY
+    )
+    private final Set<RolePermission> rolePermissions = new HashSet<>();
 
     public static Permission create(String name, String description) {
         Permission permission = new Permission();

@@ -1,13 +1,19 @@
 package com.keshav.authService.user.entity;
 
+import com.keshav.authService.apikey.entity.ApiKey;
+import com.keshav.authService.auth.entity.UserSession;
 import com.keshav.authService.common.entity.AuditableEntity;
 import com.keshav.authService.common.enums.UserStatus;
+import com.keshav.authService.oauth.entity.OAuthAccount;
+import com.keshav.authService.rbac.entity.UserRole;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -17,7 +23,7 @@ import java.time.Instant;
 )
 public class User extends AuditableEntity {
 
-    @Column(nullable = false, length = 255)
+    @Column(nullable = false, unique = true, length = 255)
     private String email;
 
     @Column(name = "password_hash", nullable = false, length = 255)
@@ -54,12 +60,26 @@ public class User extends AuditableEntity {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    @OneToMany(
+            mappedBy = "user",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY
+    )
+    private final Set<UserRole> userRoles = new HashSet<>();
+    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    private final Set<UserSession> sessions = new HashSet<>();
+    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    private final Set<OAuthAccount> oauthAccounts = new HashSet<>();
+    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    private final Set<ApiKey> apiKeys = new HashSet<>();
     public void verifyEmail() {
         this.emailVerified = true;
     }
     public void recordSuccessfulLogin(Instant loginTime) {
         this.lastLoginAt = loginTime;
         this.failedLoginAttempts = 0;
+        this.accountLockedUntil = null;
     }
     public void incrementFailedLoginAttempts() {
         this.failedLoginAttempts++;
@@ -71,13 +91,38 @@ public class User extends AuditableEntity {
         this.status = UserStatus.LOCKED;
         this.accountLockedUntil = lockedUntil;
     }
+    public void unlock() {
+        this.status = UserStatus.ACTIVE;
+        this.accountLockedUntil = null;
+        this.failedLoginAttempts = 0;
+    }
     public boolean isLocked() {
-        return accountLockedUntil != null
+        return status == UserStatus.LOCKED
+                && accountLockedUntil != null
                 && accountLockedUntil.isAfter(Instant.now());
     }
     public void changePassword(String passwordHash) {
         this.passwordHash = passwordHash;
         this.passwordChangedAt = Instant.now();
+    }
+    public void addSession(UserSession session) {
+        sessions.add(session);
+    }
+
+    public void removeSession(UserSession session) {
+        sessions.remove(session);
+    }
+
+    public void addApiKey(ApiKey apiKey) {
+        apiKeys.add(apiKey);
+    }
+
+    public void removeApiKey(ApiKey apiKey) {
+        apiKeys.remove(apiKey);
+    }
+
+    public void addOAuthAccount(OAuthAccount account) {
+        oauthAccounts.add(account);
     }
 
     public static User create(

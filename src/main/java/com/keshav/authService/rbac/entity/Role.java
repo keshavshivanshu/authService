@@ -1,13 +1,14 @@
-package com.keshav.authService.role.entity;
+package com.keshav.authService.rbac.entity;
 
 
 import com.keshav.authService.common.entity.AuditableEntity;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
+import java.util.HashSet;
+import java.util.Set;
 
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -20,6 +21,22 @@ public class Role extends AuditableEntity {
 
     @Column(length = 255)
     private String description;
+
+    @OneToMany(
+            mappedBy = "role",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY
+    )
+    private final Set<UserRole> userRoles = new HashSet<>();
+
+    @OneToMany(
+            mappedBy = "role",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY
+    )
+    private final Set<RolePermission> rolePermissions = new HashSet<>();
 
     public static Role create(String name, String description) {
         Role role = new Role();
